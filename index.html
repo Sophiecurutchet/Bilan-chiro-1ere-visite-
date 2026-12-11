@@ -329,7 +329,7 @@ const sorted=p=>[...p.sessions].sort((a,b)=>(a.date+a.created).localeCompare(b.d
 
 /* ---------- CONSTRUCTION DU FORMULAIRE ---------- */
 const qHTML=(id,t)=>`<div class="q"><p>${t}</p><div class="opts" role="radiogroup" aria-label="${esc(t)}">${FREQ.map((f,v)=>`<input type="radio" name="${id}" id="${id}_${v}" value="${v}"><label for="${id}_${v}">${f}</label>`).join('')}</div></div>`;
-const noteField=(k,lab)=>`<div class="n10"><label for="pn_${k}">Note sur 10 · ${lab}</label><input type="text" id="pn_${k}" data-k="${k}" class="pnin" inputmode="decimal" maxlength="12" placeholder="ex. 6 ou 5-6" autocomplete="off"><span class="n10v" id="pv_${k}"></span></div>`;
+const noteField=(k,lab)=>`<div class="n10"><label for="pn_${k}">Cotation sur 10 · ${lab}</label><input type="text" id="pn_${k}" data-k="${k}" class="pnin" inputmode="decimal" maxlength="12" placeholder="ex. 6 ou 5-6" autocomplete="off"><span class="n10v" id="pv_${k}"></span></div>`;
 $('qwrap').innerHTML=AXES.map(a=>`<div class="card"><div class="axis-h"><h3>${ico(a.k,24)} ${a.n}</h3><span class="note" id="cnt_${a.k}">0/${a.q.length}</span></div><p class="note axis-d">${a.d}</p>${a.q.map(([id,t])=>qHTML(id,t)).join('')}${noteField(a.k,a.n)}</div>`).join('')
  +`<div class="card"><div class="axis-h"><h3>${ico('ho',24)} ${HORMO.n}</h3><span class="note">facultatif</span></div><label class="switch"><input type="checkbox" id="hoOn"> Je suis concernée par un cycle menstruel</label><div id="hoQ" hidden>${HORMO.q.map(([id,t])=>qHTML(id,t)).join('')}</div><p class="note">Ce module est analysé à part : il n’entre pas dans le score vitalité, pour que les scores restent comparables d’un patient à l’autre.</p><div id="hoN" hidden>${noteField('ho',HORMO.n)}</div></div>`
  +`<div class="card"><div class="axis-h"><h3>${ico('star',24)} Autres évaluations</h3><span class="note">sans fréquence</span></div><p class="note axis-d">Tests et observations notés directement sur 10 (chiffre ou tranche)</p>${CLIN.map(([k,n])=>noteField(k,n)).join('')}<div id="exwrap"></div><button type="button" class="btn ghost" id="exAdd" style="margin-top:12px">+ Ajouter un critère</button></div>`;
@@ -469,7 +469,7 @@ function summaryLines(p,ss,i){
  if(r.daily.length)L.push(`• Symptômes presque quotidiens : ${B(r.daily.join(', '))}`);
  if(r.weekly.length)L.push(`• Symptômes hebdomadaires : ${r.weekly.join(', ')}`);
  const sys=r.notes.filter(n=>n.g==='sys'),cl=r.notes.filter(n=>n.g==='clin');
- if(sys.length)L.push(`• Notes /10 par système : ${sys.map(n=>`${n.n} ${B(nTxt(n))}`).join(' · ')}`);
+ if(sys.length)L.push(`• Cotation /10 par système : ${sys.map(n=>`${n.n} ${B(nTxt(n))}`).join(' · ')}`);
  if(cl.length)L.push(`• Autres évaluations /10 : ${cl.map(n=>`${n.n} ${B(nTxt(n))}`).join(' · ')}`);
  if(r.ress!=null)L.push(`• Ressentis (/10) : ${RESS.filter(([k])=>s.ress[k]!=null).map(([k,,,,sh])=>`${sh} ${(s.ressT&&s.ressT[k])??s.ress[k]}`).join(' · ')}`);
  if(r.ho!=null)L.push(`• Cycle hormonal : ${r.ho}/100 (${stTxt(r.ho).toLowerCase()})`);
@@ -487,8 +487,11 @@ function summaryLines(p,ss,i){
  if(s.notes){L.push('');L.push(B('Notes :')+' '+s.notes)}
  return L;
 }
+const UB=(()=>{const m={};for(let i=0;i<26;i++){m[String.fromCharCode(65+i)]=String.fromCodePoint(0x1D5D4+i);m[String.fromCharCode(97+i)]=String.fromCodePoint(0x1D5EE+i)}for(let i=0;i<10;i++)m[String(i)]=String.fromCodePoint(0x1D7EC+i);return m})();
+const boldU=t=>[...t.normalize('NFD')].map(c=>UB[c]||c).join('').normalize('NFC');
+const summaryUni=(p,ss,i)=>summaryLines(p,ss,i).map(l=>l.replace(/\*\*(.+?)\*\*/g,(m,x)=>boldU(x))).join('\n');
 const summaryText=(p,ss,i)=>summaryLines(p,ss,i).join('\n').replace(/\*\*/g,'');
-const summaryHTML=(p,ss,i)=>summaryLines(p,ss,i).map(l=>esc(l).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>')).join('<br>');
+const summaryHTML=(p,ss,i)=>summaryLines(p,ss,i).map(l=>esc(l).replace(/\*\*(.+?)\*\*/g,'<b style="font-weight:bold"><strong>$1</strong></b>')).join('<br>');
 
 /* ---------- AFFICHAGE DES RÉSULTATS ---------- */
 function renderResults(pid,sid){
@@ -556,10 +559,11 @@ function renderResults(pid,sid){
  ${notesCard}
  ${hist.length>1?`<div class="card"><h2>Évolution séance après séance</h2>${evoSVG(hist)}<div class="legend"><span><i style="border-color:#4f5232"></i>Score vitalité</span><span><i style="border-color:#b39a62;border-top-style:dashed"></i>Ressenti (×10)</span></div></div>`:''}
  <div class="card no-print"><h2>Résumé pour la fiche patient</h2>
-  <p class="note">Les éléments essentiels sont en gras. « Copier le résumé » garde le gras quand vous collez dans Word, Google Docs, un e-mail ou un logiciel patient qui accepte la mise en forme.</p>
+  <p class="note">Les éléments essentiels sont en gras. « Copier le résumé (avec gras) » convient à Word, Google Docs, un e-mail ou un logiciel qui accepte la mise en forme. Si le gras disparaît au collage dans votre logiciel patient, utilisez « Copier avec gras (tout logiciel) » : le gras est alors intégré aux lettres elles-mêmes.</p>
   <div id="sum" class="sumdoc" aria-label="Résumé du bilan">${summaryHTML(p,ss,i)}</div>
   <div class="row" style="margin-top:10px">
    <button class="btn" id="bCopy">Copier le résumé (avec gras)</button>
+   <button class="btn ghost" id="bCopyU">Copier avec gras (tout logiciel)</button>
    <button class="btn ghost" id="bCopyT">Copier en texte simple</button>
    <button class="btn ghost" id="bDoc">Télécharger pour Word (.doc)</button>
    <button class="btn ghost" id="bPrint">Imprimer / PDF</button>
@@ -572,6 +576,7 @@ function renderResults(pid,sid){
  const base=`bilan_${slug(p.nom)}_${slug(p.prenom)}_${s.date}`;
  const sumT=summaryText(p,ss,i),sumH=`<div style="font-family:Arial,sans-serif;font-size:11pt;line-height:1.45">${summaryHTML(p,ss,i)}</div>`;
  $('bCopy').onclick=async()=>{const ok=await copyRich(sumH,sumT,$('sum'));$('sumMsg').textContent=ok?'Résumé copié avec le gras : collez-le dans la fiche patient (Ctrl+V).':'Copie impossible : sélectionnez le texte du résumé et faites Ctrl+C.'};
+ $('bCopyU').onclick=async()=>{const ok=await copyTxt(summaryUni(p,ss,i),$('sum'));$('sumMsg').textContent=ok?'Résumé copié avec un gras compatible avec tous les logiciels : collez-le (Ctrl+V).':'Copie impossible : sélectionnez le texte et faites Ctrl+C.'};
  $('bCopyT').onclick=async()=>{const ok=await copyTxt(sumT,$('sum'));$('sumMsg').textContent=ok?'Résumé copié en texte simple.':'Copie impossible : sélectionnez le texte et faites Ctrl+C.'};
  $('bDoc').onclick=()=>dl(base+'.doc','\ufeff<html><head><meta charset="utf-8"></head><body>'+sumH+'</body></html>','application/msword');
  $('bPrint').onclick=()=>window.print();
